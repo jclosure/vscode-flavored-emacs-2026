@@ -210,6 +210,17 @@
   (setq exec-path-from-shell-variables '("PATH" "MANPATH" "LIBRARY_PATH"))
   (exec-path-from-shell-initialize))
 
+;; Direct CLT/Homebrew compiler invocations can lack the SDK discovery done
+;; by /usr/bin/cc.  Tree-sitter invokes these compilers to build grammars.
+;; Discover the active SDK rather than hard-coding an Xcode/CLT version;
+;; preserve an SDKROOT explicitly supplied by the launching environment.
+(when (and (eq system-type 'darwin) (not (getenv "SDKROOT")))
+  (with-temp-buffer
+    (when (and (eq 0 (call-process "/usr/bin/xcrun" nil t nil
+                                  "--sdk" "macosx" "--show-sdk-path"))
+               (file-directory-p (string-trim (buffer-string))))
+      (setenv "SDKROOT" (string-trim (buffer-string))))))
+
 ;;; ----------------------------------------------------------------------------
 ;;; Look & feel: Catppuccin theme (+ Modus as a built-in light fallback)
 ;;; ----------------------------------------------------------------------------
