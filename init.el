@@ -445,6 +445,8 @@ stays fast, and never throws a popup for a server you haven't installed."
 ;;; Language modes (tree-sitter handles most highlighting via treesit-auto)
 ;;; ----------------------------------------------------------------------------
 (use-package yaml-mode  :mode ("\\.ya?ml\\'"))
+;; Emacs ships no Kotlin mode; with this, treesit-auto offers the grammar.
+(use-package kotlin-ts-mode :mode ("\\.kts?\\'"))
 (use-package json-mode  :mode ("\\.json\\'"))
 (use-package toml-mode  :mode ("\\.toml\\'"))
 (use-package dockerfile-mode)
