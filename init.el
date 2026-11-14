@@ -1166,6 +1166,65 @@ after any command by default unless told not to."
   :hook ((prog-mode text-mode conf-mode) . ws-butler-mode))
 
 ;;; ----------------------------------------------------------------------------
+;;; Coding agents: Claude Code and pi via agent-shell (ACP)
+;;; ----------------------------------------------------------------------------
+;; agent-shell talks the Agent Client Protocol to an adapter process, which
+;; drives the real agent.  Adapters (one-time, outside Emacs):
+;;   npm install -g @agentclientprotocol/claude-agent-acp   ; Claude Code
+;;   npm install -g pi-acp                                  ; pi (needs `pi' on PATH)
+;; Claude uses your existing `claude' login (subscription); pi uses its own
+;; /login.  Run each CLI once in a terminal first if it has never logged in.
+;;
+;; Sessions live with the agents (~/.claude, ~/.pi), so a shell can die and be
+;; resumed later: starting a shell offers the project's past sessions to pick
+;; from, `C-c a R' restarts in place, `C-c a k' forks a session.
+;;
+;; Keys (global, under C-c a):
+;;   C-c a a  open or reuse the project's agent (picker, Claude preselected)
+;;   C-c a c / C-c a p  new Claude Code / new pi shell
+;;   C-c a t  show/hide the agent window
+;;   C-c a s  send region (or error at point) to the agent
+;;   C-c a f  send the current file
+;;   C-c a e  write a longer prompt in a compose buffer
+;; Inside the shell: RET sends (queues while busy), M-RET steers mid-turn,
+;; C-c C-c interrupts, C-<tab> cycles permission mode, C-c C-v picks the model.
+(defun my/agent-shell-dot-subdir (subdir)
+  "Keep agent-shell transcripts/screenshots for SUBDIR out of the repo.
+The default writes .agent-shell/ into each project and edits its
+.gitignore; this files them under var/agent-shell/<project-path>/ instead."
+  (let* ((cwd (string-remove-suffix "/" (agent-shell-cwd)))
+         (project (replace-regexp-in-string
+                   "/" "-" (string-remove-prefix "/" cwd))))
+    (expand-file-name subdir (no-littering-expand-var-file-name
+                              (concat "agent-shell/" project "/")))))
+
+(use-package agent-shell
+  :bind (("C-c a a" . agent-shell)
+         ("C-c a c" . agent-shell-anthropic-start-claude-code)
+         ("C-c a p" . agent-shell-pi-start-agent)
+         ("C-c a t" . agent-shell-toggle)
+         ("C-c a s" . agent-shell-send-dwim)
+         ("C-c a f" . agent-shell-send-file)
+         ("C-c a e" . agent-shell-prompt-compose)
+         ("C-c a R" . agent-shell-restart)
+         ("C-c a k" . agent-shell-fork)
+         ("C-c a o" . agent-shell-open-transcript))
+  :init
+  (setq agent-shell-preferred-agent-config '(preselect . claude-code)
+        agent-shell-session-strategy 'prompt   ; pick a past session or start new
+        agent-shell-dot-subdir-function #'my/agent-shell-dot-subdir
+        agent-shell-show-usage-at-turn-end t
+        ;; Agent on the right, beside the code it's working on; files it
+        ;; links open on the left so the conversation stays in view.
+        agent-shell-display-action
+        '((display-buffer-reuse-window display-buffer-in-direction)
+          (direction . right)
+          (window-width . 0.45))
+        agent-shell-file-display-action
+        '((display-buffer-reuse-window display-buffer-use-some-window)
+          (inhibit-same-window . t))))
+
+;;; ----------------------------------------------------------------------------
 ;;; Terminal niceties: mouse + real system clipboard over SSH/tmux
 ;;; ----------------------------------------------------------------------------
 (unless (display-graphic-p)
