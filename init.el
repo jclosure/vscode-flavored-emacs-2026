@@ -1180,9 +1180,9 @@ after any command by default unless told not to."
 ;;; Coding agents: Claude Code and pi via agent-shell (ACP)
 ;;; ----------------------------------------------------------------------------
 ;; agent-shell talks the Agent Client Protocol to an adapter process, which
-;; drives the real agent.  Adapters (one-time, outside Emacs):
-;;   npm install -g @agentclientprotocol/claude-agent-acp   ; Claude Code
-;;   npm install -g pi-acp                                  ; pi (needs `pi' on PATH)
+;; drives the real agent.  With Node.js 22+ and npm installed, missing adapters
+;; (and the pi CLI) are installed automatically on first use under var/agent-tools.
+;; No global npm installs or administrator privileges are needed.
 ;; Claude uses your existing `claude' login (subscription); pi uses its own
 ;; /login.  Run each CLI once in a terminal first if it has never logged in.
 ;;
@@ -1203,9 +1203,11 @@ after any command by default unless told not to."
   "Keep agent-shell transcripts/screenshots for SUBDIR out of the repo.
 The default writes .agent-shell/ into each project and edits its
 .gitignore; this files them under var/agent-shell/<project-path>/ instead."
-  (let* ((cwd (string-remove-suffix "/" (agent-shell-cwd)))
-         (project (replace-regexp-in-string
-                   "/" "-" (string-remove-prefix "/" cwd))))
+  (let* ((cwd (directory-file-name (agent-shell-cwd)))
+         ;; Drive letters and TRAMP names contain characters Windows forbids.
+         (project (concat (replace-regexp-in-string
+                           "[^[:alnum:]_.-]" "-" (file-name-nondirectory cwd))
+                          "-" (substring (secure-hash 'sha256 cwd) 0 16))))
     (expand-file-name subdir (no-littering-expand-var-file-name
                               (concat "agent-shell/" project "/")))))
 
@@ -1233,7 +1235,22 @@ The default writes .agent-shell/ into each project and edits its
           (window-width . 0.45))
         agent-shell-file-display-action
         '((display-buffer-reuse-window display-buffer-use-some-window)
-          (inhibit-same-window . t))))
+          (inhibit-same-window . t)))
+  :config
+  (load (expand-file-name "lisp/my-agent-tools.el" user-emacs-directory) nil t)
+  (advice-add 'agent-shell--start :before #'my/agent-tools-before-start))
+
+;; Agent dashboard, modelled on `herd dash' (see ~/dotfiles/herd): every
+;; agent-shell session in one attention queue, blocked first, plus a task
+;; line that starts an agent and sends it the task in one step.  `C-c a d'
+;; opens it; `C-c a n' spawns from wherever you are.  Not `:after
+;; agent-shell', or the keys wouldn't exist until agent-shell had loaded --
+;; both commands require it themselves.
+(use-package my-agent-dash
+  :ensure nil
+  :load-path "lisp"
+  :bind (("C-c a d" . my/agent-dash)
+         ("C-c a n" . my/agent-dash-spawn)))
 
 ;;; ----------------------------------------------------------------------------
 ;;; Terminal niceties: mouse + real system clipboard over SSH/tmux

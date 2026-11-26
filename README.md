@@ -137,6 +137,69 @@ go install golang.org/x/tools/gopls@latest       # Go
 Tree-sitter grammars are fetched on demand the first time you open a file in
 a language (Emacs will ask). Say yes once per language.
 
+## Coding agents (Claude Code and pi)
+
+`C-c a c` starts Claude Code, `C-c a p` starts pi, and `C-c a a` opens the
+agent picker. On first use, Emacs installs the selected ACP adapter (and the
+pi CLI if missing) under `~/.emacs.d/var/agent-tools/`, then reuses it offline.
+The first install needs internet access and may briefly block Emacs.
+No global npm installs, sudo, or shell startup edits are needed.
+
+**System prerequisite on Linux, macOS, and Windows:** Node.js **22+ with npm**
+([Node LTS installer](https://nodejs.org)). Emacs checks this and reports a
+clear error if it is missing or too old; it does not change your system's
+Node installation. GUI Emacs also checks common Homebrew and Windows Node
+locations and `~/.local/bin`. Nonstandard Node installations must be on the
+PATH inherited by Emacs. Restart Emacs after installing Node.
+
+JavaScript entry points are launched directly with Node, avoiding Windows
+`.cmd` process-launch problems. The private npm bin directory is added to both
+Emacs's `exec-path` and child processes' `PATH`. Existing custom agent commands
+are left alone; remote/TRAMP hosts must be provisioned separately.
+
+Authenticate Claude Code / pi once using their normal login flow. On Windows,
+Claude Code also requires [Git for Windows](https://git-scm.com/download/win)
+(Git Bash). Credentials are not installed or copied by this configuration.
+Installation failures appear in `*agent-tools-install*`; retry the agent
+command after fixing the reported problem. To refresh managed tools, delete
+`var/agent-tools/` and start the agent again. Tools are not upgraded on every
+launch.
+
+### Agent dashboard (`C-c a d`)
+
+`C-c a d` opens an attention queue over every running agent: one row per
+session, sorted blocked first, then working, then ready, with a count header
+and the agent, project and session title. It refreshes every two seconds
+while on screen. Modelled on `herd dash` (see `~/dotfiles/herd`), including
+the sticky "who" and "where" selections, which persist in
+`var/my-agent-dash.eld`.
+
+| Key | Action |
+|---|---|
+| `n` / `p`, `j` / `k` | select an agent |
+| `RET`, `mouse-1` | jump to the selected agent |
+| `1`-`9` | jump to agent #N |
+| `o` | show the agent in another window, staying in the dashboard |
+| `s` | type a task; it starts an agent and sends the task |
+| `w` | set *who* — which agent new agents use |
+| `W` | set *where* — the working directory for new agents |
+| `TAB` | cycle *where* through directories agents already run in |
+| `i` | interrupt the selected agent |
+| `x` | close the selected agent |
+| `g` | refresh |
+| `q` | quit |
+| `?` | key summary |
+
+`C-c a n` spawns an agent with a task from anywhere, without opening the
+dashboard first.
+
+Bootstrap tests (no network needed):
+
+```sh
+emacs -Q --batch -l tests/my-agent-tools-test.el -f ert-run-tests-batch-and-exit
+emacs -Q --batch -l tests/my-agent-dash-test.el -f ert-run-tests-batch-and-exit
+```
+
 ## C / C++ development
 
 clangd gives you completion, diagnostics, rename, go-to-def, and hover; the
