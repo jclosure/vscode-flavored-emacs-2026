@@ -465,7 +465,13 @@ stays fast, and never throws a popup for a server you haven't installed."
 ;;; ----------------------------------------------------------------------------
 (use-package yaml-mode  :mode ("\\.ya?ml\\'"))
 ;; Emacs ships no Kotlin mode; with this, treesit-auto offers the grammar.
-(use-package kotlin-ts-mode :mode ("\\.kts?\\'"))
+;; kotlin-ts-mode declares (emacs "30.1"), so 29.3 can never use it and was
+;; failing to install it on every startup.  Guarded with `when' rather than
+;; use-package's `:if': `:ensure' is processed before `:if' and its install
+;; form ends up outside that conditional, so `:if' would skip the config and
+;; still attempt (and fail) the install.
+(when (version<= "30.1" emacs-version)
+  (use-package kotlin-ts-mode :mode ("\\.kts?\\'")))
 (use-package json-mode  :mode ("\\.json\\'"))
 (use-package toml-mode  :mode ("\\.toml\\'"))
 (use-package dockerfile-mode)
