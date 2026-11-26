@@ -73,7 +73,15 @@
   ;; Stash customize output away so it never clutters init.el.
   (setq custom-file (no-littering-expand-etc-file-name "custom.el"))
   (when (file-exists-p custom-file)
-    (load custom-file nil t)))
+    (load custom-file nil t))
+  ;; no-littering points `package-quickstart-file' at a single shared
+  ;; var/package-quickstart.el.  Put it back to the per-version path chosen
+  ;; in early-init.el: that file is byte-compiled and embeds absolute
+  ;; `package-user-dir' paths, so 29.3 and 30.2 must not share one.  Without
+  ;; this, refreshes would write to the shared file that startup never reads.
+  (setq package-quickstart-file
+        (no-littering-expand-var-file-name
+         (concat "package-quickstart-" my-version-suffix ".el"))))
 
 (use-package gcmh
   :demand t
@@ -1251,6 +1259,53 @@ The default writes .agent-shell/ into each project and edits its
   :load-path "lisp"
   :bind (("C-c a d" . my/agent-dash)
          ("C-c a n" . my/agent-dash-spawn)))
+
+;; A second dashboard, upstream this time: wandersoncferreira's
+;; doom-dashboard-style landing page for agent-shell.  It covers the same
+;; ground as my/agent-dash above -- both are blocked-first attention queues
+;; reading the same `agent-shell-status' -- and adds a "Recent sessions"
+;; list, a status-badge table and per-row actions (fork, rename, set model).
+;; Side by side for now so they can be compared on real work: `C-c a d' is
+;; mine, `C-c a D' is this one.  One of them should eventually go.
+;;
+;; GitHub-only (not on MELPA, GNU or NonGNU ELPA), so it is fetched straight
+;; from the repo.  Deliberately NOT use-package's `:vc': that keyword only
+;; arrived in Emacs 30, and this config also runs under /usr/bin/emacs 29.3
+;; (both versions keep an eln-cache here), where `:vc' aborts the whole
+;; declaration with "Unrecognized keyword: :vc".  `package-vc-install' is
+;; autoloaded in 29.1+ and behaves the same on both.  Leaving its REV
+;; argument out installs the newest commit, which is what we want here: the
+;; repo has no tags or releases, so a `:last-release' lookup finds nothing.
+;; `:ensure nil' is then required -- without a `:vc' keyword to suppress it,
+;; `use-package-always-ensure' would hunt for an archive that hasn't got it.
+;;
+;; No `:after agent-shell', for the same reason as my/agent-dash: it would
+;; hold the key back until agent-shell loaded.  `agent-shell-dashboard' is
+;; autoloaded and the file `require's agent-shell itself.
+;;
+;; Caveat: upstream was last touched 2026-07 against an older agent-shell.
+;; Every agent-shell symbol it calls does exist in agent-shell-20261113, but
+;; six are private (`agent-shell--state', `--transcript-file',
+;; `--append-transcript', `--current-model-id', `--get-available-models',
+;; `--config-option-set-model-id'), so an agent-shell update can break it.
+(use-package agent-shell-dashboard
+  :ensure nil
+  :init
+  (unless (package-installed-p 'agent-shell-dashboard)
+    (package-vc-install
+     '(agent-shell-dashboard
+       :url "https://github.com/wandersoncferreira/agent-shell-dashboard")))
+  :bind ("C-c a D" . agent-shell-dashboard)
+  :custom
+  ;; The "Needs you" sub-line summarises each agent's last reply by shelling
+  ;; out to the `claude' CLI once per session (async, cached per message).
+  ;; Haiku keeps that cheap; for zero spend, uncomment the excerpt function
+  ;; below and it shows the raw tail of the last message instead.
+  (agent-shell-dashboard-summary-command
+   '("claude" "-p" "--allowed-tools" "" "--model" "haiku"))
+  ;; (agent-shell-dashboard-excerpt-function
+  ;;  #'agent-shell-dashboard-excerpt-tail)
+  )
 
 ;;; ----------------------------------------------------------------------------
 ;;; Terminal niceties: mouse + real system clipboard over SSH/tmux
